@@ -15,9 +15,11 @@ interface PreferencesState {
   boardView: 'grid' | 'list';
   boardSort: 'opened' | 'edited' | 'created' | 'name';
   penOnly: boolean;
+  /** Replaces new pen strokes with text when the pen rests. */
+  handwritingToText: boolean;
   styles: ToolStyles;
   presets: InkStyle[];
-  set(patch: Partial<Pick<PreferencesState, 'theme' | 'snapToGrid' | 'smartGuides' | 'penOnly' | 'presets' | 'panel' | 'boardView' | 'boardSort'>>): void;
+  set(patch: Partial<Pick<PreferencesState, 'theme' | 'snapToGrid' | 'smartGuides' | 'penOnly' | 'handwritingToText' | 'presets' | 'panel' | 'boardView' | 'boardSort'>>): void;
   setStyle<K extends keyof ToolStyles>(tool: K, patch: Partial<ToolStyles[K]>): void;
 }
 
@@ -32,6 +34,7 @@ export const usePreferences = create<PreferencesState>()(
       boardView: 'grid',
       boardSort: 'opened',
       penOnly: false,
+      handwritingToText: false,
       styles: DEFAULT_STYLES,
       presets: [],
       set: (patch) => set(patch),

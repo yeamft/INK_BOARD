@@ -1,4 +1,4 @@
-import type { Background, CameraState, Color, FrameElement, InkElement } from '@/types/document';
+import type { Background, CameraState, Color, FrameElement, InkElement, StrokeElement } from '@/types/document';
 import { DEFAULT_STYLES, type ToolId, type ToolStyles } from '@/types/tools';
 import { Emitter } from '@/utils/emitter';
 import { AssetCache, type AssetSource } from './assets';
@@ -44,6 +44,8 @@ export interface EngineEvents {
   contextmenu: Vec;
   /** The region tool picked an area. */
   region: Bounds;
+  /** The pen finished a stroke on this device. */
+  drawn: StrokeElement;
 }
 
 /**

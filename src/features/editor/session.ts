@@ -1,5 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { Engine } from '@/engine/engine';
+import { HandwritingConverter } from '@/features/handwriting/converter';
+import { readLine, ReaderMissingError } from '@/features/handwriting/reader';
+import { readNote } from '@/features/handwriting/structure';
 import { Autosave, recover } from '@/services/autosave';
 import { assetsOf, type AssetRepository, type BoardAssets, type BoardRepository, type EditorMeta, type WorkspaceRepository } from '@/services/board-repository';
 import type { Merged } from '@/services/cloud/sync-store';
@@ -55,6 +58,7 @@ export class EditorSession {
     this.bindPreferences();
     this.bindLifecycle();
     this.bindIncoming();
+    this.bindHandwriting();
     this.ready = this.load();
   }
 
@@ -182,6 +186,20 @@ export class EditorSession {
       }),
       incoming.on('workspace', () => this.loaded && void this.showArrivedMeta()),
     );
+  }
+
+  private bindHandwriting(): void {
+    const converter = new HandwritingConverter(this.engine, {
+      enabled: () => usePreferences.getState().handwritingToText,
+      recognize: (strokes) => readNote(strokes, readLine),
+      failed: (error) => {
+        console.error('InkFlow could not read the handwriting', error);
+        const missing = error instanceof ReaderMissingError;
+        if (missing) usePreferences.getState().set({ handwritingToText: false });
+        toast(missing ? error.message : 'Your handwriting could not be read, so it was kept as ink.', { tone: 'danger' });
+      },
+    });
+    this.cleanups.push(() => converter.dispose());
   }
 
   private async showArrivedMeta(): Promise<void> {

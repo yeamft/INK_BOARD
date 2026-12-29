@@ -8,7 +8,7 @@ import { toast } from '@/stores/toast-store';
 import { PageHeader } from './page-header';
 
 export function SettingsPage() {
-  const { theme, snapToGrid, smartGuides, penOnly, set } = usePreferences();
+  const { theme, snapToGrid, smartGuides, penOnly, handwritingToText, set } = usePreferences();
   return (
     <div className="max-w-xl">
       <title>Settings · InkFlow</title>
@@ -23,6 +23,7 @@ export function SettingsPage() {
         <Setting label="Smart guides" hint="Align and space objects evenly while dragging."><Switch label="Smart guides" checked={smartGuides} onChange={(v) => set({ smartGuides: v })} /></Setting>
         <Setting label="Snap to grid" hint="Takes priority over smart guides."><Switch label="Snap to grid" checked={snapToGrid} onChange={(v) => set({ snapToGrid: v })} /></Setting>
         <Setting label="Only draw with stylus" hint="Fingers pan and zoom instead of drawing."><Switch label="Only draw with stylus" checked={penOnly} onChange={(v) => set({ penOnly: v })} /></Setting>
+        <Setting label="Handwriting to text" hint="Turns English handwriting into text when the pen rests. It is read on this device. Drawings stay as they are."><Switch label="Handwriting to text" checked={handwritingToText} onChange={(v) => set({ handwritingToText: v })} /></Setting>
       </Group>
       <StorageSettings />
     </div>

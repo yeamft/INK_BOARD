@@ -6,6 +6,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  // Only a worker imports it, so Vite would find it late and reload the page in the middle of writing.
+  optimizeDeps: { include: ['@huggingface/transformers'] },
+  worker: { format: 'es' },
   // pdf.js stays out of the shared chunk: it loads with the first PDF.
   build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules\/(?!pdfjs-dist)/ }] } } } },
   test: {

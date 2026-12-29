@@ -6,3 +6,4 @@ playwright-report
 dist-server
 .data
 .env
+public/models

@@ -25,6 +25,7 @@ This starts the web app, the API and a private database in `.data`. That databas
 | `npm test` | Unit tests, plus API and sync tests against a real, temporary PostgreSQL |
 | `npm run test:e2e` | Browser tests against the production build (uses installed Google Chrome) |
 | `npm run bench` | 10,000-object rendering benchmark |
+| `npm run handwriting-model` | Downloads the 90 MB model behind “Handwriting to text”. Run it once, before `npm run build` |
 | `npm run db:generate` | Writes a migration after a change to `server/db/schema.ts` |
 
 `/new` creates a board and opens it. Add `?debug` to the first URL of a tab to expose the engine as `window.inkflow`.

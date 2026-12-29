@@ -119,7 +119,7 @@ function MainMenu() {
   const background = useEditor((s) => s.background);
   const role = useEditor((s) => s.role);
   const canEdit = allows(role, 'editor');
-  const { theme, snapToGrid, smartGuides, penOnly, set } = usePreferences();
+  const { theme, snapToGrid, smartGuides, penOnly, handwritingToText, set } = usePreferences();
   return (
     <Menu modal={false}>
       <MenuTrigger asChild>
@@ -156,6 +156,7 @@ function MainMenu() {
         <MenuCheckItem checked={snapToGrid} onCheckedChange={(v) => set({ snapToGrid: v })}>Snap to grid</MenuCheckItem>
         <MenuCheckItem checked={smartGuides} onCheckedChange={(v) => set({ smartGuides: v })}>Smart guides</MenuCheckItem>
         <MenuCheckItem checked={penOnly} onCheckedChange={(v) => set({ penOnly: v })}>Only draw with stylus</MenuCheckItem>
+        {canEdit && <MenuCheckItem checked={handwritingToText} onCheckedChange={(v) => set({ handwritingToText: v })}>Handwriting to text</MenuCheckItem>}
         <MenuSeparator />
         <ActionItem id="palette" />
         <ActionItem id="help" />

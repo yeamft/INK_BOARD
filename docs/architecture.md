@@ -84,6 +84,16 @@ A Commenter role exists in the data model and behaves like Viewer. It is not off
 
 **Redis and BullMQ are not used.** Nothing in this phase needs a queue or a second server process. Rate limits are kept in memory, per process.
 
+## Handwriting to text
+
+`DrawTool` reports finished pen strokes through the `drawn` event. `HandwritingConverter` (`src/features/handwriting`) collects them, and 1.5 seconds after the last one splits them into notes by distance. The ink is replaced in one undo step.
+
+**Reading happens on the device.** A small TrOCR model runs in a worker: the encoder on the graphics chip through WebGPU if there is one, the rest with WebAssembly. A line takes about 0.25 s, or 1 to 2 s without a graphics chip. On 24 lines of the IAM test set plus six drawn ones, an 8-bit encoder got 52 of 245 words wrong, this one 43, and the five times slower base model also 43 (its 8-bit version was unusable). It and its runtime are served by the app itself, so no ink leaves the device. `npm run handwriting-model` puts the model into `public/models`, which is not in the repository; without it the setting turns itself off with an explanation.
+
+**The model only reads single lines of words**, so `structure.ts` works out the rest from the strokes: lines, underlines, bullets, boxes and wrapped paragraphs.
+
+Ink is left alone if any line reads with low confidence, which is how drawings are told apart, or if the ink was changed or undone meanwhile. If writing went on next to a note that is being read, the note is read again as a whole. Results wait while the pen moves or a text box is open. Highlighter, pasted and older ink never convert.
+
 ## Benchmark
 
 10,000 mixed objects, 1920×1080, headless Chrome on a 12-thread Linux machine. CPU time per frame, median:
@@ -101,6 +111,7 @@ A Commenter role exists in the data model and behaves like Viewer. It is not off
 - Dragging thousands of selected objects at once falls below 60 FPS.
 - Zooming a very dense board is briefly soft until it settles.
 - Text has one style per element. Rich text, lists and links are not implemented.
+- Handwriting is read in English only. Joined-up lists, boxes drawn in several strokes and strongly slanted lines can be misread. List markers in the result are characters.
 - Undo history does not survive a refresh.
 - Sync is not real-time. Others' changes take up to about 10 seconds, and simultaneous edits to the same element, including text, do not merge.
 - Without an email service, addresses are not verified and a forgotten password cannot be reset. Sharing works only with people who already have an account.

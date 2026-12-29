@@ -49,6 +49,7 @@ export class DrawTool extends Tool {
     this.engine.add([el]);
     this.engine.commit();
     this.engine.setLive(null);
+    if (this.slot === 'pen') this.engine.events.emit('drawn', el);
   }
 
   cancel(): void {

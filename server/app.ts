@@ -25,7 +25,8 @@ export interface Services {
 }
 
 const CSP = {
-  defaultSrc: ["'self'"], scriptSrc: ["'self'"], connectSrc: ["'self'", 'blob:', 'data:'], imgSrc: ["'self'", 'blob:', 'data:'], fontSrc: ["'self'", 'data:'],
+  // WebAssembly runs the handwriting reader.
+  defaultSrc: ["'self'"], scriptSrc: ["'self'", "'wasm-unsafe-eval'"], connectSrc: ["'self'", 'blob:', 'data:'], imgSrc: ["'self'", 'blob:', 'data:'], fontSrc: ["'self'", 'data:'],
   // Radix and Framer Motion position things with inline styles.
   styleSrc: ["'self'", "'unsafe-inline'"], workerSrc: ["'self'", 'blob:'], objectSrc: ["'none'"], baseUri: ["'none'"], formAction: ["'self'"], frameAncestors: ["'none'"],
 };
