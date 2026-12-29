@@ -56,13 +56,34 @@ async function start(): Promise<Worker> {
   return worker;
 }
 
-/** Reads one line on this device, off the main thread. The first call loads the model. */
-export const readLine: LineReader = async (strokes) => {
-  const target = worker ?? await start();
-  const line = lineImage(strokes);
+function send(target: Worker, line: LineImage): Promise<LineText> {
   return new Promise((resolve, reject) => {
     const id = nextId++;
     waiting.set(id, { resolve, reject });
     target.postMessage({ id, line });
   });
+}
+
+let warmed: Promise<unknown> | null = null;
+/** Gets everything ready, so that the first words do not have to wait for it. */
+export function prepareReader(): Promise<unknown> {
+  return (warmed ??= start().then((target) => send(target, { data: new Uint8ClampedArray(32 * 32 * 4).fill(255), width: 32, height: 32 })).catch((error: unknown) => {
+    warmed = null;
+    throw error;
+  }));
+}
+
+const REMEMBERED_LINES = 200;
+const remembered = new Map<string, Promise<LineText>>();
+
+/** Reads one line on this device, off the main thread. Lines that did not change are not read again. */
+export const readLine: LineReader = (strokes) => {
+  const key = strokes.map((s) => s.id).sort().join();
+  const known = remembered.get(key);
+  if (known) return known;
+  const reading = (async () => send(worker ?? await start(), lineImage(strokes)))();
+  remembered.set(key, reading);
+  reading.catch(() => remembered.delete(key));
+  if (remembered.size > REMEMBERED_LINES) remembered.delete(remembered.keys().next().value!);
+  return reading;
 };

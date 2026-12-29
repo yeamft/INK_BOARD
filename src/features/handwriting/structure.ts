@@ -106,8 +106,8 @@ export async function readNote(strokes: readonly StrokeElement[], read: LineRead
     if (confidence < MIN_CONFIDENCE) return null;
     texts.push(tidy(text, line));
   }
-  // A lone circle or line reads as a perfectly good "0" or "1".
-  if (texts.some((t) => t === '') || !/\p{L}|\d{2}/u.test(texts.join(' '))) return null;
+  // A lone circle reads as a perfectly good "0", and a single letter is usually the start of a word or drawing.
+  if (texts.some((t) => t === '') || !/\p{L}|\d{2}/u.test(texts.join(' ')) || texts.join('').length < 2) return null;
 
   const kinds = lines.map((line, i): BlockKind => {
     if (line.marker) return line.marker;

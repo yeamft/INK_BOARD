@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Engine } from '@/engine/engine';
-import { HandwritingConverter, PAUSE } from '@/features/handwriting/converter';
+import { HandwritingConverter, PAUSE, READ_AFTER } from '@/features/handwriting/converter';
 import { splitNotes, textFromInk } from '@/features/handwriting/ink-to-text';
 import { readNote, splitLines, type Block } from '@/features/handwriting/structure';
 import type { StrokeElement, TextElement } from '@/types/document';
@@ -67,6 +67,7 @@ describe('structure', () => {
   it('leaves drawings alone', async () => {
     expect(await readNote([word(0, 0)], async () => ({ text: 'ITA', confidence: 0.3 }))).toBeNull();
     expect(await readNote([word(0, 0)], reads('0'))).toBeNull();
+    expect(await readNote([word(0, 0)], reads('A'))).toBeNull();
     expect(await readNote([dash(0, 0)], reads('-'))).toBeNull();
   });
 });
@@ -99,7 +100,7 @@ describe('converter', () => {
   it('replaces ink after a pause; one undo brings it back for good', async () => {
     const ink = draw();
     await vi.advanceTimersByTimeAsync(PAUSE - 1);
-    expect(recognize).not.toHaveBeenCalled();
+    expect(texts()).toEqual([]);
     await pause();
     expect(texts()).toEqual(['hello']);
     expect(engine.scene.has(ink.id)).toBe(false);
@@ -137,20 +138,57 @@ describe('converter', () => {
     expect(engine.scene.size).toBe(0);
   });
 
-  it('waits for the moving pen, then reads continued writing as a whole', async () => {
-    let answer = (_: Block[]): void => {};
-    recognize.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  it('waits for the moving pen', async () => {
     draw();
-    await pause();
+    await vi.advanceTimersByTimeAsync(READ_AFTER);
     engine.setBusy(true);
-    answer(hello);
-    await pause();
+    await vi.advanceTimersByTimeAsync(PAUSE * 3);
     expect(texts()).toEqual([]);
     draw(word(120, 0));
     engine.setBusy(false);
-    await pause();
-    expect(recognize.mock.calls.map(([s]) => s.length)).toEqual([1, 2]);
+    await vi.advanceTimersByTimeAsync(PAUSE * 2);
+    expect(recognize.mock.lastCall?.[0]).toHaveLength(2);
     expect(texts()).toEqual(['hello']);
     expect(engine.scene.size).toBe(1);
+  });
+
+  it('reads on when writing continues next to its text, but not next to edited text', async () => {
+    const a = draw();
+    await pause();
+    recognize.mockResolvedValue([{ kind: 'paragraph', text: 'hello world' }]);
+    const b = draw(word(120, 0));
+    await pause();
+    expect(recognize.mock.lastCall?.[0]).toEqual([a, b]);
+    expect(texts()).toEqual(['hello world']);
+    engine.undo();
+    expect(texts()).toEqual(['hello']);
+    expect(engine.scene.get(b.id)).toBe(b);
+
+    const [first] = engine.scene.all().filter((el) => el.type === 'text');
+    engine.setSelection([first.id]);
+    engine.nudge(1, 0);
+    const c = draw(word(240, 0));
+    await pause();
+    expect(recognize.mock.lastCall?.[0]).toEqual([c]);
+  });
+
+  it('completes a word whose beginning could not be read, and reads a label beside a drawing', async () => {
+    recognize.mockResolvedValue(null);
+    const a = draw();
+    await pause();
+    recognize.mockResolvedValue(hello);
+    const b = draw(word(120, 0));
+    await pause();
+    expect(recognize.mock.lastCall?.[0]).toEqual([a, b]);
+    expect(texts()).toEqual(['hello']);
+
+    recognize.mockResolvedValue(null);
+    const drawing = draw(word(2000, 0));
+    await pause();
+    recognize.mockImplementation(async (s) => (s.includes(drawing) ? null : hello));
+    draw(word(2120, 0));
+    await pause();
+    expect(texts()).toEqual(['hello', 'hello']);
+    expect(engine.scene.has(drawing.id)).toBe(true);
   });
 });

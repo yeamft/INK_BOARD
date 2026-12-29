@@ -53,6 +53,7 @@ function confidence(logits: Tensor, ids: readonly number[]): number {
   return Math.exp(sum / Math.max(1, ids.length - 1));
 }
 
+// The first message loads the model and, with a blank picture, prepares the graphics chip.
 self.onmessage = ({ data: { id, line } }: MessageEvent<{ id: number; line: LineImage }>) => {
   read(line).then((result) => self.postMessage({ id, result }), (error: unknown) => {
     loading = null;
