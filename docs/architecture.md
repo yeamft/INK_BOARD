@@ -92,6 +92,8 @@ A Commenter role exists in the data model and behaves like Viewer. It is not off
 
 **Reading happens on the device.** A small TrOCR model runs in a worker: the encoder on the graphics chip through WebGPU if there is one, the rest with WebAssembly. A line takes about 0.25 s, or 1 to 2 s without a graphics chip. On 24 lines of the IAM test set plus six drawn ones, an 8-bit encoder got 52 of 245 words wrong, this one 43, and the five times slower base model also 43 (its 8-bit version was unusable). It and its runtime are served by the app itself, so no ink leaves the device. `npm run handwriting-model` puts the model into `public/models`, which is not in the repository; without it the setting turns itself off with an explanation.
 
+**Lines are redrawn for reading** with a pen 5 % as wide as the line is high, because the real pen is far too thick for small writing. They lean to the right, and unclear ones are read again leaning to the left; the more confident reading wins. On 62 lines of the IAM test set that were not used for tuning, reduced to thin strokes, this got 65 of 480 words wrong, against 82 with a normal pen width and 141 with small writing.
+
 **The model only reads single lines of words**, so `structure.ts` works out the rest from the strokes: lines, underlines, bullets, boxes and wrapped paragraphs.
 
 Ink is left alone if any line reads with low confidence, which is how drawings are told apart, or if the ink was changed or undone meanwhile. Results wait while the pen moves or a text box is open. Highlighter, pasted and older ink never convert.

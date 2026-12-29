@@ -1,4 +1,4 @@
-import { AutoModelForVision2Seq, AutoProcessor, AutoTokenizer, env, RawImage, type Tensor } from '@huggingface/transformers';
+import { AutoModelForVision2Seq, AutoProcessor, AutoTokenizer, env, LogitsProcessor, LogitsProcessorList, RawImage, type Tensor } from '@huggingface/transformers';
 import runtimeUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { MODEL, type LineImage, type LineText } from './reader';
@@ -30,27 +30,37 @@ const load = async () => Promise.all([
 ]);
 let loading: ReturnType<typeof load> | null = null;
 
-async function read({ data, width, height }: LineImage): Promise<LineText> {
-  const [tokenizer, processor, model] = await (loading ??= load());
-  const { pixel_values } = await processor(new RawImage(data, width, height, 4).rgb());
-  const ids = await model.generate({ pixel_values, max_new_tokens: 64 }) as Tensor;
-  const { logits } = await model({ pixel_values, decoder_input_ids: ids }) as { logits: Tensor };
-  return { text: tokenizer.batch_decode(ids, { skip_special_tokens: true })[0], confidence: confidence(logits, (ids.tolist()[0] as bigint[]).map(Number)) };
-}
+/** Notes how sure the model is of each piece while it writes. */
+class Confidence extends LogitsProcessor {
+  private sum = 0;
+  private count = 0;
 
-/** Geometric mean of the probability the model gave each piece it wrote. */
-function confidence(logits: Tensor, ids: readonly number[]): number {
-  const size = logits.dims[2];
-  let sum = 0;
-  for (let i = 0; i + 1 < ids.length; i++) {
-    const row = (logits.data as Float32Array).subarray(i * size, (i + 1) * size);
+  override _call(_ids: bigint[][], logits: Tensor): Tensor {
+    const row = logits.data as Float32Array;
     let top = -Infinity;
     for (const v of row) top = Math.max(top, v);
     let total = 0;
     for (const v of row) total += Math.exp(v - top);
-    sum += row[ids[i + 1]] - top - Math.log(total);
+    // The likeliest piece is always the one chosen.
+    this.sum -= Math.log(total);
+    this.count++;
+    return logits;
   }
-  return Math.exp(sum / Math.max(1, ids.length - 1));
+
+  /** Geometric mean of the probabilities. */
+  get value(): number {
+    return Math.exp(this.sum / Math.max(1, this.count));
+  }
+}
+
+async function read({ data, width, height }: LineImage): Promise<LineText> {
+  const [tokenizer, processor, model] = await (loading ??= load());
+  const { pixel_values } = await processor(new RawImage(data, width, height, 4).rgb());
+  const confidence = new Confidence();
+  const processors = new LogitsProcessorList();
+  processors.push(confidence);
+  const ids = await model.generate({ pixel_values, max_new_tokens: 64, logits_processor: processors }) as Tensor;
+  return { text: tokenizer.batch_decode(ids, { skip_special_tokens: true })[0], confidence: confidence.value };
 }
 
 // The first message loads the model and, with a blank picture, prepares the graphics chip.
